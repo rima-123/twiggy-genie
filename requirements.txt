@@ -5,4 +5,10 @@ httpx>=0.27
 pydantic>=2.0
 mcp>=1.0
 anthropic>=0.40
-psycopg2-binary>=2.9  # Postgres driver -- needed when DATABASE_URL is set (e.g. on Vercel, where SQLite can't persist)
+psycopg[binary]>=3.1  # Postgres driver (v3) -- needed when DATABASE_URL is set (e.g. on Vercel, where SQLite can't persist).
+# Using psycopg (v3) rather than psycopg2-binary deliberately: psycopg2-binary's bundled libpq has a
+# known history of failing to import on serverless Lambda-based runtimes (e.g. Vercel's Python
+# functions) with "libpq.so.5: cannot open shared object file" even though it installs cleanly;
+# psycopg[binary]'s wheel doesn't have that problem. core/db.py pins the SQLAlchemy URL to
+# "postgresql+psycopg://" explicitly so this is the driver used regardless of the connection
+# string's own scheme (Neon/Supabase dashboards hand out a few different scheme spellings).

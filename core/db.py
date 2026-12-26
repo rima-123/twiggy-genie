@@ -18,9 +18,18 @@ DB_PATH = os.environ.get("TWIGGY_DB_PATH", "./twiggy.db")
 from sqlalchemy.pool import StaticPool
 
 if DATABASE_URL:
-    # Vercel/Neon/Supabase etc. often hand out "postgres://"; SQLAlchemy 2.x
-    # requires the "postgresql://" scheme for its default driver name.
-    url = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    # Pin the scheme to "postgresql+psycopg://" (psycopg v3) no matter what
+    # scheme the connection string itself uses -- Neon/Supabase/Vercel
+    # Postgres dashboards hand out a few different spellings ("postgres://",
+    # "postgresql://", occasionally "postgresql+psycopg2://"), and
+    # SQLAlchemy's bare "postgresql://" defaults to the psycopg2 driver,
+    # which this project does not install (see requirements.txt for why:
+    # psycopg2-binary has a history of failing to import on serverless
+    # Lambda-based runtimes like Vercel's). Forcing the dialect+driver here
+    # means the actual package installed (psycopg) is always the one used,
+    # regardless of what the pasted connection string says.
+    import re
+    url = re.sub(r"^postgres(ql)?(\+\w+)?://", "postgresql+psycopg://", DATABASE_URL, count=1)
     engine = create_engine(url, pool_pre_ping=True)
 else:
     ENGINE_URL = f"sqlite:///{DB_PATH}" if DB_PATH != ":memory:" else "sqlite:///:memory:"
