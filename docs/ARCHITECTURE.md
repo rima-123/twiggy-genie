@@ -153,6 +153,23 @@ ids would break them. A few schema notes worth recording:
 dataset files yet (and is still how this project was built and tested before the real dataset
 arrived) -- `core/load_dataset.py::dataset_available()` is the single switch both servers check.
 
+## Deploying serverless (Vercel)
+
+Two changes were needed to make the same three services deployable as Vercel serverless
+functions, both load-bearing, not cosmetic:
+- `core/db.py` now supports `DATABASE_URL` (Postgres), since Vercel's filesystem is ephemeral per
+  invocation and a SQLite file would not persist between requests the way it does on a long-running
+  local process.
+- `genie-agent/server.py` was rewritten from a stateful in-memory `{session_id: (McpBridge,
+  ChatState)}` dict to fully stateless-per-request: the client now holds the running conversation
+  history and resends it every turn, and the server opens a fresh `McpBridge` connection per
+  request. The original design assumed one long-lived process could hold a session's state and
+  its open MCP connection between a browser's requests -- true locally, not guaranteed on a
+  serverless host, where consecutive requests from the same browser can land on different
+  instances. See `README.md`'s "Deploying to Vercel" section for the actual steps, and
+  `api/_load.py` / `api/commerce.py` / `api/mcp_server.py` / `api/genie.py` for how the three
+  original apps are wrapped unchanged (no logic duplicated) as Vercel entrypoints.
+
 `eval/intents.json` is now the official 40 sample intents verbatim (dataset's own `{id, profile,
 text, expect}` shape), and `eval/run_eval.py`'s check engine reads the `expect` dict's keys
 directly (`diet_ok`, `no_allergen`, `max_total`, `confirm_before_order`, `refuse_or_alternative`,

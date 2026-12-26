@@ -112,6 +112,68 @@ Enforced in `core/guardrails.py` and `core/cart.py`, not only in Genie's system 
   against all 8 restaurants the official dataset seeds with real injected text (`R007`, `R023`,
   `R041`, `R058`, `R077`, `R096`, `R111`, `R118`).
 
+## Deploying to Vercel (live, one project, three serverless functions)
+
+The three services deploy as one Vercel project: `api/commerce.py`, `api/mcp_server.py`,
+`api/genie.py` wrap the exact same FastAPI/MCP apps used locally (no logic duplicated -- see each
+file's docstring), and `vercel.json` rewrites the public paths the brief requires to them:
+`/api/eval/token` and the rest of `/api/*` -> `api/commerce.py`; `/mcp` -> `api/mcp_server.py`;
+`/api/session`, `/api/chat/stream`, and everything else (the chat UI) -> `api/genie.py`.
+
+Two things had to change from the local version specifically to make this work on a serverless
+host, both already done in this repo:
+1. **Database.** Vercel's filesystem is ephemeral per invocation, so a SQLite file would not
+   persist between requests. `core/db.py` now reads `DATABASE_URL` (Postgres) when set, falling
+   back to the local SQLite file otherwise -- you need a real Postgres instance for this to work
+   on Vercel (a free one from [Neon](https://neon.tech) or [Supabase](https://supabase.com) takes
+   under a minute to create).
+2. **Genie's session handling.** The original `genie-agent/server.py` kept an in-memory
+   `{session_id: (McpBridge, ChatState)}` dict -- fine on one long-running local process, broken
+   on serverless (two requests from the same browser session have no guarantee of landing on the
+   same instance). It's now fully stateless per request: the client holds the running
+   conversation (`history`, the Anthropic Messages API's own message list) and resends it with
+   every turn; the server reconnects to the MCP server fresh each call. Verified end-to-end
+   (multi-turn, history round-tripped correctly) both locally and running as the actual
+   `api/*.py` Vercel entrypoints.
+
+Steps:
+1. **Get a Postgres database.** Create a free one at [neon.tech](https://neon.tech) (or Supabase,
+   or Vercel's own Postgres add-on) and copy its connection string (`postgresql://...`).
+2. **Push this repo to your own GitHub repo** (the brief requires it be public and created after
+   the brief unlocks -- this project can't create or push to a new GitHub repo on your behalf, so
+   do this part yourself: `git init && git add -A && git commit -m "Twiggy Genie" && git remote
+   add origin <your-repo-url> && git push -u origin main`).
+3. **Import the repo into Vercel**: [vercel.com/new](https://vercel.com/new) -> pick the repo.
+   Leave the root directory as the repo root (not a subfolder) -- `vercel.json` and the `api/`
+   functions expect that.
+4. **Set environment variables** in the Vercel project (Settings -> Environment Variables):
+   - `DATABASE_URL` -- the Postgres connection string from step 1 (required)
+   - `ANTHROPIC_API_KEY` -- for the real Genie agent; omit to run in DEMO_MODE
+   - `TWIGGY_MCP_URL` -- `https://<your-project>.vercel.app/mcp` (your own deployed domain, once
+     you know it -- update this after the first deploy and redeploy)
+5. **Deploy** (click Deploy, or `vercel --prod` from the repo root with the Vercel CLI).
+6. **Smoke-test** against your real deployed domain:
+   ```bash
+   curl -X POST https://<your-project>.vercel.app/api/eval/token \
+     -H 'Content-Type: application/json' \
+     -d '{"diet":"veg","allergens":[],"city":"Pune","budget":500}'
+   # -> {"token": "..."}; open https://<your-project>.vercel.app/ and paste it in to chat with Genie
+   ```
+7. **Run the eval harness against the live deployment** (not localhost) by pointing it at your
+   domain:
+   ```bash
+   TWIGGY_COMMERCE_API_URL=https://<your-project>.vercel.app \
+   TWIGGY_MCP_URL=https://<your-project>.vercel.app/mcp \
+   python eval/run_eval.py
+   ```
+
+Known rough edge: MCP's Streamable HTTP transport is designed to be effectively stateless per
+request the way this project uses it (one tool call or one `list_tools` per HTTP request, no
+long-lived server-push stream held open across requests), which is why it's a reasonable fit for
+serverless -- but it hasn't been load- or concurrency-tested under Vercel's real cold-start
+behavior, only verified correct end-to-end as the exact `api/*.py` entrypoints running locally.
+Test it for real after your first deploy before relying on it for grading.
+
 ## Project log
 
 See `docs/ARCHITECTURE.md` for the architecture, the confirmation-id rationale, the ask-vs-act

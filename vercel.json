@@ -1,0 +1,20 @@
+{
+  "functions": {
+    "api/commerce.py": {
+      "includeFiles": "{core/**,data/**}"
+    },
+    "api/mcp_server.py": {
+      "includeFiles": "{core/**,data/**}"
+    },
+    "api/genie.py": {
+      "includeFiles": "{genie-agent/static/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/mcp_server" },
+    { "source": "/api/session", "destination": "/api/genie" },
+    { "source": "/api/chat/stream", "destination": "/api/genie" },
+    { "source": "/api/(.*)", "destination": "/api/commerce" },
+    { "source": "/(.*)", "destination": "/api/genie" }
+  ]
+}

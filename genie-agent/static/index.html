@@ -58,7 +58,8 @@
 </div>
 
 <script>
-let sessionId = null;
+let authToken = null;
+let history = [];  // Anthropic Messages API history, round-tripped with the server each turn (see server.py)
 
 async function startSession() {
   const token = document.getElementById('token-input').value.trim();
@@ -68,7 +69,7 @@ async function startSession() {
   });
   if (!res.ok) { alert('Could not start session: ' + await res.text()); return; }
   const data = await res.json();
-  sessionId = data.session_id;
+  authToken = token;
   document.getElementById('setup').style.display = 'none';
   document.getElementById('layout').style.display = 'flex';
   if (data.demo_mode) {
@@ -115,13 +116,16 @@ function renderCart(cart) {
 async function sendMessage() {
   const input = document.getElementById('chat-input');
   const text = input.value.trim();
-  if (!text || !sessionId) return;
+  if (!text || !authToken) return;
   input.value = '';
   document.getElementById('send-btn').disabled = true;
   appendMessage('user', text);
 
   let assistantDiv = null;
-  const resp = await fetch(`/api/chat/stream?session_id=${encodeURIComponent(sessionId)}&message=${encodeURIComponent(text)}`);
+  const resp = await fetch('/api/chat/stream', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({token: authToken, message: text, messages: history})
+  });
   const reader = resp.body.getReader();
   const decoder = new TextDecoder();
   let buf = '';
@@ -144,6 +148,8 @@ async function sendMessage() {
         appendToolTrace(`<span class="name">&lt;- ${event.name}</span> ${JSON.stringify(event.output).slice(0, 200)}`);
       } else if (event.type === 'cart_update') {
         renderCart(event.cart);
+      } else if (event.type === 'state') {
+        history = event.messages;
       } else if (event.type === 'error') {
         appendMessage('assistant', 'Error: ' + event.message);
       }
