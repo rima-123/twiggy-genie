@@ -1,5 +1,14 @@
 # Twiggy Genie
+## Live Deployment
 
+- **Live Website:** https://twiggy-genie-five-livid.vercel.app
+- **MCP Endpoint:** https://twiggy-genie-five-livid.vercel.app/mcp
+- **Test Token Endpoint:** POST https://twiggy-genie-five-livid.vercel.app/api/eval/token
+- **Hosting:** Vercel
+- **Database:** Neon PostgreSQL
+
+The live application currently runs in DEMO_MODE without
+an LLM API key.
 Three pieces, one shared core (see `docs/ARCHITECTURE.md` for why):
 
 - **`commerce-api/`** -- Twiggy Commerce API (FastAPI + SQLite): restaurants, menus, carts,
