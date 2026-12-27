@@ -58,7 +58,7 @@ async def create_session(body: SessionRequest):
         raise HTTPException(400, f"Could not connect to Twiggy MCP server with that token: {e}")
     else:
         await bridge.close()
-    return SessionResponse(demo_mode=not bool(os.environ.get("ANTHROPIC_API_KEY")))
+    return SessionResponse(demo_mode=not bool(os.environ.get("GROQ_API_KEY")))
 
 
 class ChatRequest(BaseModel):
