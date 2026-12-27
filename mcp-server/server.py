@@ -50,6 +50,10 @@ class TwiggyTokenVerifier(TokenVerifier):
 class VercelMCPServer(MCPServer):
 
     def streamable_http_app(self, **kwargs):
+
+        kwargs.setdefault("stateless_http", True)
+        kwargs.setdefault("json_response", True)
+
         kwargs.setdefault(
             "transport_security",
             TransportSecuritySettings(
@@ -72,8 +76,6 @@ class VercelMCPServer(MCPServer):
 
 
 mcp = VercelMCPServer(
-    stateless_http=True,
-    json_response=True,
     name="twiggy-mcp",
     instructions=(
         "Twiggy food-delivery tools for one authenticated user. "
