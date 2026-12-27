@@ -72,6 +72,8 @@ class VercelMCPServer(MCPServer):
 
 
 mcp = VercelMCPServer(
+    stateless_http=True,
+    json_response=True,
     name="twiggy-mcp",
     instructions=(
         "Twiggy food-delivery tools for one authenticated user. "
