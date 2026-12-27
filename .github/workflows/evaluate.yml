@@ -1,0 +1,38 @@
+name: Twiggy Genie Live Evaluation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install httpx
+
+      - run: python eval/run_live_eval.py --target 25 --pause 45 --free-tier
+
+      - name: Publish results
+        if: always()
+        run: |
+          if [ -f eval/live_report.md ]; then
+            cat eval/live_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twiggy-genie-evaluation
+          path: |
+            eval/live_report.json
+            eval/live_report.md
